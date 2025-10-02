@@ -1,12 +1,12 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { useRouter } from "next/navigation"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { ArrowLeft, Calendar, Clock, Edit, User, Home } from "lucide-react"
+import { ArrowLeft, Calendar, Clock, Edit, User, Home, Download, FileText, FileSpreadsheet } from "lucide-react"
 import Link from "next/link"
 import DashboardLayout from "@/components/dashboard-layout"
 import {
@@ -17,7 +17,15 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { LoadingPage } from "@/components/ui/loading-spinner"
+import { exportCalendarToPDF, exportCalendarToExcel } from "@/lib/export-utils"
+import { toast } from "sonner"
 
 interface CalendarEvent {
   date: string
@@ -163,6 +171,8 @@ export default function CalendarViewPage({ params }: { params: Promise<{ id: str
   const [loading, setLoading] = useState(true)
   const [selectedDate, setSelectedDate] = useState<Date | null>(null)
   const [showDateModal, setShowDateModal] = useState(false)
+  const [isExporting, setIsExporting] = useState(false)
+  const calendarRef = useRef<HTMLDivElement>(null)
   const router = useRouter()
 
   useEffect(() => {
@@ -196,6 +206,36 @@ export default function CalendarViewPage({ params }: { params: Promise<{ id: str
 
     loadData()
   }, [params, router])
+
+  const handleExportPDF = async () => {
+    if (!calendar) return
+    
+    setIsExporting(true)
+    try {
+      await exportCalendarToPDF(calendar, `${calendar.name.replace(/[^a-zA-Z0-9]/g, '_')}.pdf`)
+      toast.success('Calendar exported to PDF successfully!')
+    } catch (error) {
+      toast.error('Failed to export calendar to PDF')
+      console.error('Export error:', error)
+    } finally {
+      setIsExporting(false)
+    }
+  }
+
+  const handleExportExcel = async () => {
+    if (!calendar) return
+    
+    setIsExporting(true)
+    try {
+      exportCalendarToExcel(calendar, calendar.name)
+      toast.success('Calendar exported to Excel successfully!')
+    } catch (error) {
+      toast.error('Failed to export calendar to Excel')
+      console.error('Export error:', error)
+    } finally {
+      setIsExporting(false)
+    }
+  }
 
   if (loading) {
     const fallbackUser = {
@@ -308,12 +348,38 @@ export default function CalendarViewPage({ params }: { params: Promise<{ id: str
           </Breadcrumb>
 
           <div className="mb-8">
-            <div className="flex items-center space-x-3 mb-2">
-              <Calendar className="h-8 w-8 text-blue-600" />
-              <div>
-                <h1 className="text-3xl font-bold text-gray-900">{calendar.name}</h1>
-                {calendar.description && <p className="text-gray-600 mt-1">{calendar.description}</p>}
+            <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center space-x-3">
+                <Calendar className="h-8 w-8 text-blue-600" />
+                <div>
+                  <h1 className="text-3xl font-bold text-gray-900">{calendar.name}</h1>
+                  {calendar.description && <p className="text-gray-600 mt-1">{calendar.description}</p>}
+                </div>
               </div>
+              
+              {/* Export Button */}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button 
+                    variant="outline" 
+                    disabled={isExporting}
+                    className="flex items-center gap-2"
+                  >
+                    <Download className="h-4 w-4" />
+                    {isExporting ? 'Exporting...' : 'Export'}
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onClick={handleExportPDF} disabled={isExporting}>
+                    <FileText className="h-4 w-4 mr-2" />
+                    Export as PDF
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={handleExportExcel} disabled={isExporting}>
+                    <FileSpreadsheet className="h-4 w-4 mr-2" />
+                    Export as Excel
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
             <div className="flex items-center space-x-4 text-sm text-gray-600">
               <span>{calendar.events?.length || 0} events</span>
@@ -322,7 +388,7 @@ export default function CalendarViewPage({ params }: { params: Promise<{ id: str
             </div>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8" ref={calendarRef}>
             {/* Calendar Grid */}
             <div className="lg:col-span-2">
               <Card>

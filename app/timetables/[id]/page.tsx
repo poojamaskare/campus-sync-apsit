@@ -1,11 +1,11 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { useRouter } from "next/navigation"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { ArrowLeft, Clock, User, ChevronLeft, ChevronRight, Home } from "lucide-react"
+import { ArrowLeft, Clock, User, ChevronLeft, ChevronRight, Home, Download, FileText, FileSpreadsheet } from "lucide-react"
 import Link from "next/link"
 import DashboardLayout from "@/components/dashboard-layout"
 import {
@@ -16,8 +16,15 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { toast } from "sonner"
 import { LoadingPage } from "@/components/ui/loading-spinner"
+import { exportTimetableToPDF, exportTimetableToExcel } from "@/lib/export-utils"
 
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 
@@ -59,6 +66,8 @@ export default function TimetableViewPage({ params }: { params: Promise<{ id: st
   const [user, setUser] = useState<User | null>(null)
   const [loading, setLoading] = useState(true)
   const [currentDayIndex, setCurrentDayIndex] = useState(0) // For mobile navigation
+  const [isExporting, setIsExporting] = useState(false)
+  const timetableRef = useRef<HTMLDivElement>(null)
   const router = useRouter()
 
   useEffect(() => {
@@ -93,6 +102,36 @@ export default function TimetableViewPage({ params }: { params: Promise<{ id: st
 
     loadData()
   }, [params, router])
+
+  const handleExportPDF = async () => {
+    if (!timetable) return
+    
+    setIsExporting(true)
+    try {
+      await exportTimetableToPDF(timetable, `${timetable.name.replace(/[^a-zA-Z0-9]/g, '_')}.pdf`)
+      toast.success('Timetable exported to PDF successfully!')
+    } catch (error) {
+      toast.error('Failed to export timetable to PDF')
+      console.error('Export error:', error)
+    } finally {
+      setIsExporting(false)
+    }
+  }
+
+  const handleExportExcel = async () => {
+    if (!timetable) return
+    
+    setIsExporting(true)
+    try {
+      exportTimetableToExcel(timetable, timetable.name)
+      toast.success('Timetable exported to Excel successfully!')
+    } catch (error) {
+      toast.error('Failed to export timetable to Excel')
+      console.error('Export error:', error)
+    } finally {
+      setIsExporting(false)
+    }
+  }
 
   // Mobile day navigation functions
   const goToPreviousDay = () => {
@@ -240,12 +279,38 @@ export default function TimetableViewPage({ params }: { params: Promise<{ id: st
           </Breadcrumb>
 
           <div className="mb-8">
-            <div className="flex items-center space-x-3 mb-2">
-              <Clock className="h-8 w-8 text-blue-600" />
-              <div>
-                <h1 className="text-3xl font-bold text-gray-900">{timetable.name}</h1>
-                {timetable.description && <p className="text-gray-600 mt-1">{timetable.description}</p>}
+            <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center space-x-3">
+                <Clock className="h-8 w-8 text-blue-600" />
+                <div>
+                  <h1 className="text-3xl font-bold text-gray-900">{timetable.name}</h1>
+                  {timetable.description && <p className="text-gray-600 mt-1">{timetable.description}</p>}
+                </div>
               </div>
+              
+              {/* Export Button */}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button 
+                    variant="outline" 
+                    disabled={isExporting}
+                    className="flex items-center gap-2"
+                  >
+                    <Download className="h-4 w-4" />
+                    {isExporting ? 'Exporting...' : 'Export'}
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onClick={handleExportPDF} disabled={isExporting}>
+                    <FileText className="h-4 w-4 mr-2" />
+                    Export as PDF
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={handleExportExcel} disabled={isExporting}>
+                    <FileSpreadsheet className="h-4 w-4 mr-2" />
+                    Export as Excel
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
             <div className="flex items-center space-x-4 text-sm text-gray-600">
               <span>{timetable.slots?.length || 0} time slots</span>
@@ -255,7 +320,7 @@ export default function TimetableViewPage({ params }: { params: Promise<{ id: st
           </div>
 
           {/* Weekly Grid */}
-          <Card>
+          <Card ref={timetableRef}>
             <CardHeader>
               <CardTitle>Weekly Schedule</CardTitle>
               <CardDescription>View the complete weekly timetable grid</CardDescription>
