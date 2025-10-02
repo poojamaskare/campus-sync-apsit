@@ -83,6 +83,12 @@ export async function getCurrentUser(): Promise<User | null> {
       role: dbUser.role,
       departmentName: dbUser.departmentName,
       organizationId: dbUser.organizationId?.toString(),
+      whatsappNumber: dbUser.whatsappNumber,
+      notificationPreferences: dbUser.notificationPreferences || {
+        whatsappNumber: null,
+        notificationTime: '08:00',
+        enabled: true
+      },
       createdAt: dbUser.createdAt,
     } as User
   } catch (error) {

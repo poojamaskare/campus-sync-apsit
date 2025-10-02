@@ -53,10 +53,11 @@ export async function PUT(request: NextRequest) {
 
     // Handle notification preferences
     if (notificationPreferences) {
+      const trimmedWhatsApp = notificationPreferences.whatsappNumber?.trim()
       updateFields.notificationPreferences = {
-        whatsappNumber: notificationPreferences.whatsappNumber?.trim() || '',
+        whatsappNumber: trimmedWhatsApp && trimmedWhatsApp !== '' ? trimmedWhatsApp : null,
         notificationTime: notificationPreferences.notificationTime || '',
-        enabled: notificationPreferences.enabled || false
+        enabled: notificationPreferences.enabled !== undefined ? notificationPreferences.enabled : true
       }
     }
 
@@ -90,9 +91,9 @@ export async function PUT(request: NextRequest) {
       organizationId: updatedUser.organizationId?.toString(),
       whatsappNumber: updatedUser.whatsappNumber || null,
       notificationPreferences: updatedUser.notificationPreferences || {
-        whatsappNumber: '',
-        notificationTime: '',
-        enabled: false
+        whatsappNumber: null,
+        notificationTime: '08:00',
+        enabled: true
       },
       createdAt: updatedUser.createdAt,
       updatedAt: updatedUser.updatedAt

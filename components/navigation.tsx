@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { Home, Users, Calendar, Clock, Plus, Menu, LogOut, X, Building2, BookOpen, FlaskConical, Layers } from "lucide-react"
+import { Home, Users, Calendar, Clock, Plus, Menu, LogOut, X, Building2, BookOpen, FlaskConical, Layers, Bell } from "lucide-react"
 import { LoadingSpinner } from "@/components/ui/loading-spinner"
 import { useUser, useLogout, usePrefetchData } from "@/hooks/use-app-data"
 

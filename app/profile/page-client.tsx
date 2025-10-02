@@ -10,7 +10,7 @@ import { Switch } from "@/components/ui/switch"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
-import { User, Mail, Shield, Building2, Save, Edit, X, Check, Home, Phone, Bell, Clock } from "lucide-react"
+import { User, Mail, Shield, Building2, Save, Edit, X, Check, Home, Phone, Bell, Clock, Send } from "lucide-react"
 import DashboardLayout from "@/components/dashboard-layout"
 import {
   Breadcrumb,
@@ -40,6 +40,7 @@ export default function ProfilePageClient() {
   
   const [isSaving, setIsSaving] = useState(false)
   const [isSavingNotifications, setIsSavingNotifications] = useState(false)
+  const [isSendingTest, setIsSendingTest] = useState(false)
   const [error, setError] = useState("")
   const [success, setSuccess] = useState("")
   const [notificationError, setNotificationError] = useState("")
@@ -55,7 +56,7 @@ export default function ProfilePageClient() {
       setNotificationPrefs({
         whatsappNumber: user.notificationPreferences?.whatsappNumber || "",
         notificationTime: user.notificationPreferences?.notificationTime || "",
-        enabled: user.notificationPreferences?.enabled || false
+        enabled: user.notificationPreferences?.enabled !== false // Default to true unless explicitly disabled
       })
     }
   }, [user, editedName])
@@ -126,7 +127,7 @@ export default function ProfilePageClient() {
     setNotificationPrefs({
       whatsappNumber: user?.notificationPreferences?.whatsappNumber || "",
       notificationTime: user?.notificationPreferences?.notificationTime || "",
-      enabled: user?.notificationPreferences?.enabled || false
+      enabled: user?.notificationPreferences?.enabled !== false
     })
     setNotificationError("")
   }
@@ -177,6 +178,36 @@ export default function ProfilePageClient() {
       console.error("Notification preferences update error:", error)
     } finally {
       setIsSavingNotifications(false)
+    }
+  }
+
+  const handleSendTestNotification = async () => {
+    setIsSendingTest(true)
+    setNotificationError("")
+    setNotificationSuccess("")
+
+    try {
+      const response = await fetch('/api/notifications/daily', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      })
+
+      const data = await response.json()
+
+      if (response.ok) {
+        setNotificationSuccess("Test notification sent successfully! Check your WhatsApp.")
+        // Clear success message after 5 seconds
+        setTimeout(() => setNotificationSuccess(""), 5000)
+      } else {
+        setNotificationError(data.error || "Failed to send test notification")
+      }
+    } catch (error) {
+      setNotificationError("An error occurred while sending test notification")
+      console.error("Test notification error:", error)
+    } finally {
+      setIsSendingTest(false)
     }
   }
 
@@ -467,16 +498,16 @@ export default function ProfilePageClient() {
                       />
                     ) : (
                       <Badge 
-                        variant={user.notificationPreferences?.enabled ? "default" : "secondary"}
-                        className={user.notificationPreferences?.enabled ? "bg-green-100 text-green-800" : "bg-gray-100 text-gray-800"}
+                        variant={(user.notificationPreferences?.enabled !== false) ? "default" : "secondary"}
+                        className={(user.notificationPreferences?.enabled !== false) ? "bg-green-100 text-green-800" : "bg-gray-100 text-gray-800"}
                       >
-                        {user.notificationPreferences?.enabled ? "Enabled" : "Disabled"}
+                        {(user.notificationPreferences?.enabled !== false) ? "Enabled" : "Disabled"}
                       </Badge>
                     )}
                   </div>
 
                   {/* WhatsApp Number for Notifications */}
-                  {(isEditingNotifications ? notificationPrefs.enabled : user.notificationPreferences?.enabled) && (
+                  {(isEditingNotifications ? notificationPrefs.enabled : (user.notificationPreferences?.enabled !== false)) && (
                     <>
                       <div className="space-y-2">
                         <Label htmlFor="notification-whatsapp" className="text-sm font-medium text-gray-700 flex items-center">
@@ -545,6 +576,39 @@ export default function ProfilePageClient() {
                         )}
                       </div>
                     </>
+                  )}
+
+                  {/* Test Notification Button - Only show when not editing and notifications are enabled */}
+                  {!isEditingNotifications && (user.notificationPreferences?.enabled !== false) && user.notificationPreferences?.whatsappNumber && (
+                    <div className="border-t pt-4">
+                      <div className="flex items-center justify-between">
+                        <div className="space-y-1">
+                          <Label className="text-sm font-medium text-gray-700">Test Notification</Label>
+                          <p className="text-xs text-gray-500">
+                            Send a test notification to verify your WhatsApp setup
+                          </p>
+                        </div>
+                        <Button 
+                          onClick={handleSendTestNotification}
+                          disabled={isSendingTest}
+                          variant="outline"
+                          size="sm"
+                          className="hover:bg-blue-50 hover:border-blue-300 hover:text-blue-700 transition-colors"
+                        >
+                          {isSendingTest ? (
+                            <>
+                              <LoadingSpinner size="sm" className="mr-2" />
+                              Sending...
+                            </>
+                          ) : (
+                            <>
+                              <Send className="h-4 w-4 mr-2" />
+                              Send Test
+                            </>
+                          )}
+                        </Button>
+                      </div>
+                    </div>
                   )}
 
                   {/* Action Buttons for Notifications */}
