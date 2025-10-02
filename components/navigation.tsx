@@ -115,7 +115,10 @@ export default function Navigation({ children }: { children: React.ReactNode }) 
 
       <div className="p-4 border-t">
         <div className="flex items-center space-x-3">
-          <Avatar className="ring-2 ring-transparent hover:ring-blue-200 transition-all duration-300">
+          <Avatar 
+            className="ring-2 ring-transparent hover:ring-blue-200 transition-all duration-300 cursor-pointer hover:scale-110"
+            onClick={() => handleNavigation("/profile")}
+          >
             <AvatarFallback className="bg-gradient-to-br from-blue-500 to-indigo-600 text-white font-semibold">
               {(user.name?.charAt(0) || "U").toUpperCase()}
             </AvatarFallback>
@@ -181,7 +184,10 @@ export default function Navigation({ children }: { children: React.ReactNode }) 
                 <DropdownMenuLabel className="pb-3">
                   <div className="flex flex-col space-y-2">
                     <div className="flex items-center space-x-3">
-                      <Avatar className="h-10 w-10">
+                      <Avatar 
+                        className="h-10 w-10 cursor-pointer hover:scale-110 transition-all duration-300 hover:ring-2 hover:ring-blue-200"
+                        onClick={() => handleNavigation("/profile")}
+                      >
                         <AvatarFallback className="bg-gradient-to-br from-blue-500 to-indigo-600 text-white font-semibold">
                           {(user.name?.charAt(0) || "U").toUpperCase()}
                         </AvatarFallback>
