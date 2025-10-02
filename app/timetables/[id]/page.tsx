@@ -82,6 +82,7 @@ export default function TimetableViewPage({ params }: { params: Promise<{ id: st
         }
         const timetableData = await timetableResponse.json()
         setTimetable(timetableData.timetable)
+        
       } catch (error) {
         console.error('Error loading data:', error)
         router.push('/timetables')
@@ -185,6 +186,7 @@ export default function TimetableViewPage({ params }: { params: Promise<{ id: st
       return slot.dayOfWeek === day && slot.startTime === time
     }) || []
     
+    // Don't sort here - use the order from the database as stored
     return slotsForDayAndTime[rowIndex] || null
   }
 
