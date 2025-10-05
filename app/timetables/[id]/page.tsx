@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { ArrowLeft, Clock, User, ChevronLeft, ChevronRight, Home, Download, FileText, FileSpreadsheet } from "lucide-react"
+import { ArrowLeft, Clock, User, ChevronLeft, ChevronRight, Home } from "lucide-react"
 import Link from "next/link"
 import DashboardLayout from "@/components/dashboard-layout"
 import {
@@ -16,15 +16,9 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
 import { toast } from "sonner"
 import { LoadingPage } from "@/components/ui/loading-spinner"
-import { exportTimetableToPDF, exportTimetableToExcel } from "@/lib/export-utils"
+import { useRooms, useSubjects, useLabs, useBatches } from "@/hooks/use-app-data"
 
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 
@@ -66,9 +60,15 @@ export default function TimetableViewPage({ params }: { params: Promise<{ id: st
   const [user, setUser] = useState<User | null>(null)
   const [loading, setLoading] = useState(true)
   const [currentDayIndex, setCurrentDayIndex] = useState(0) // For mobile navigation
-  const [isExporting, setIsExporting] = useState(false)
+  const [faculty, setFaculty] = useState<any[]>([])
   const timetableRef = useRef<HTMLDivElement>(null)
   const router = useRouter()
+
+  // Use data hooks
+  const { rooms } = useRooms()
+  const { subjects } = useSubjects()
+  const { labs } = useLabs()
+  const { batches } = useBatches()
 
   useEffect(() => {
     const loadData = async () => {
@@ -81,6 +81,24 @@ export default function TimetableViewPage({ params }: { params: Promise<{ id: st
         }
         const userData = await userResponse.json()
         setUser(userData.user)
+
+        // Get faculty data (try to get from groups)
+        try {
+          const facultyResponse = await fetch('/api/groups')
+          if (facultyResponse.ok) {
+            const facultyData = await facultyResponse.json()
+            // Extract faculty members from groups
+            const allMembers: any[] = []
+            facultyData.groups?.forEach((group: any) => {
+              if (group.members) {
+                allMembers.push(...group.members.filter((member: any) => member.role === 'faculty'))
+              }
+            })
+            setFaculty(allMembers)
+          }
+        } catch (err) {
+          console.log('Could not load faculty data:', err)
+        }
 
         // Get timetable data
         const { id } = await params
@@ -103,33 +121,15 @@ export default function TimetableViewPage({ params }: { params: Promise<{ id: st
     loadData()
   }, [params, router])
 
-  const handleExportPDF = async () => {
+  const handleLoadSampleData = async () => {
     if (!timetable) return
     
-    setIsExporting(true)
     try {
-      await exportTimetableToPDF(timetable, `${timetable.name.replace(/[^a-zA-Z0-9]/g, '_')}.pdf`)
-      toast.success('Timetable exported to PDF successfully!')
+      // Sample data functionality temporarily disabled
+      toast.info('Sample data feature is being updated')
     } catch (error) {
-      toast.error('Failed to export timetable to PDF')
-      console.error('Export error:', error)
-    } finally {
-      setIsExporting(false)
-    }
-  }
-
-  const handleExportExcel = async () => {
-    if (!timetable) return
-    
-    setIsExporting(true)
-    try {
-      exportTimetableToExcel(timetable, timetable.name)
-      toast.success('Timetable exported to Excel successfully!')
-    } catch (error) {
-      toast.error('Failed to export timetable to Excel')
-      console.error('Export error:', error)
-    } finally {
-      setIsExporting(false)
+      toast.error('Failed to load sample data');
+      console.error('Load sample data error:', error);
     }
   }
 
@@ -288,29 +288,18 @@ export default function TimetableViewPage({ params }: { params: Promise<{ id: st
                 </div>
               </div>
               
-              {/* Export Button */}
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
+              <div className="flex items-center gap-2">
+                {/* Load Sample Data Button */}
+                {(!timetable.slots || timetable.slots.length === 0) && (
                   <Button 
-                    variant="outline" 
-                    disabled={isExporting}
+                    onClick={handleLoadSampleData}
+                    variant="outline"
                     className="flex items-center gap-2"
                   >
-                    <Download className="h-4 w-4" />
-                    {isExporting ? 'Exporting...' : 'Export'}
+                    📚 Load Sample Data
                   </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem onClick={handleExportPDF} disabled={isExporting}>
-                    <FileText className="h-4 w-4 mr-2" />
-                    Export as PDF
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={handleExportExcel} disabled={isExporting}>
-                    <FileSpreadsheet className="h-4 w-4 mr-2" />
-                    Export as Excel
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+                )}
+              </div>
             </div>
             <div className="flex items-center space-x-4 text-sm text-gray-600">
               <span>{timetable.slots?.length || 0} time slots</span>
