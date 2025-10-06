@@ -252,7 +252,7 @@ export default function MeetingEditClient({ meetingId }: MeetingEditClientProps)
         }))
       }
       
-      await updateMeeting(meetingId, updateData)
+      await updateMeeting({ ...updateData, _id: meetingId })
       
       toast.success('Meeting updated successfully!')
       router.push(`/meetings/${meetingId}`)

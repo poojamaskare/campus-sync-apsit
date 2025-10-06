@@ -75,7 +75,7 @@ export default function MeetingsPageClient() {
     return endTime <= now
   })
 
-  const formatDateTime = (dateTime: string) => {
+  const formatDateTime = (dateTime: string | Date) => {
     const date = new Date(dateTime)
     return {
       date: date.toLocaleDateString('en-US', { 
