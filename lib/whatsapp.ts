@@ -312,6 +312,146 @@ export class WhatsAppService {
       body: messageBody
     })
   }
+
+  // Meeting invitation methods
+  formatMeetingInvitation(meeting: any): string {
+    const meetingDate = new Date(meeting.dateTime);
+    const timeString = meetingDate.toLocaleTimeString('en-US', {
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true,
+      timeZone: 'Asia/Kolkata'
+    });
+    
+    const dateString = meetingDate.toLocaleDateString('en-US', {
+      weekday: 'long',
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+      timeZone: 'Asia/Kolkata'
+    });
+
+    return `📋 *Meeting Invitation*
+
+📝 *Title:* ${meeting.title}
+${meeting.description ? `📄 *Description:* ${meeting.description}\n` : ''}📅 *Date:* ${dateString}
+⏰ *Time:* ${timeString}
+⏱️ *Duration:* ${meeting.duration || 60} minutes
+👤 *Organized by:* ${meeting.creator?.name || 'Unknown'}
+
+🔗 *Action Required:*
+Please check your dashboard to ACCEPT or DECLINE this meeting invitation.
+
+📱 Login to Campus Sync to respond to this invitation.`;
+  }
+
+  formatMeetingReminder(meeting: any): string {
+    const meetingDate = new Date(meeting.dateTime);
+    const timeString = meetingDate.toLocaleTimeString('en-US', {
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true,
+      timeZone: 'Asia/Kolkata'
+    });
+    
+    const dateString = meetingDate.toLocaleDateString('en-US', {
+      weekday: 'long',
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+      timeZone: 'Asia/Kolkata'
+    });
+
+    return `⏰ *Meeting Reminder*
+
+🔔 Your meeting is starting in 15 minutes!
+
+📝 *Title:* ${meeting.title}
+${meeting.description ? `📄 *Description:* ${meeting.description}\n` : ''}📅 *Date:* ${dateString}
+⏰ *Time:* ${timeString}
+⏱️ *Duration:* ${meeting.duration || 60} minutes
+
+📱 Please be ready to join the meeting.`;
+  }
+
+  async sendMeetingInvitation(meeting: any, attendeesWithUsers: any[]): Promise<boolean> {
+    console.log(`WhatsApp Service: Sending meeting invitations for ${meeting.title}`);
+    console.log(`Total attendees to notify: ${attendeesWithUsers.length}`);
+
+    if (attendeesWithUsers.length === 0) {
+      console.log('No attendees with WhatsApp numbers to notify');
+      return true;
+    }
+
+    let allSent = true;
+    const message = this.formatMeetingInvitation(meeting);
+
+    for (const attendeeWithUser of attendeesWithUsers) {
+      const user = attendeeWithUser.user;
+      
+      if (!user?.whatsappNumber) {
+        console.log(`No WhatsApp number for ${user?.name || 'unknown user'}`);
+        continue;
+      }
+
+      console.log(`Processing attendee: ${user.name}, WhatsApp: ${user.whatsappNumber}`);
+      console.log(`Sending WhatsApp to ${user.whatsappNumber}`);
+
+      const sent = await this.sendMessage({
+        to: user.whatsappNumber,
+        body: message
+      });
+
+      if (sent) {
+        console.log(`Meeting invitation sent successfully to ${user.name}`);
+      } else {
+        console.log(`Failed to send meeting invitation to ${user.name}`);
+        allSent = false;
+      }
+    }
+
+    console.log(`WhatsApp invitations summary: ${allSent ? 'All sent successfully' : 'Some failed'}`);
+    return allSent;
+  }
+
+  async sendMeetingReminder(meeting: any, attendeesWithUsers: any[]): Promise<boolean> {
+    console.log(`WhatsApp Service: Sending meeting reminders for ${meeting.title}`);
+    console.log(`Total attendees to notify: ${attendeesWithUsers.length}`);
+
+    if (attendeesWithUsers.length === 0) {
+      console.log('No attendees with WhatsApp numbers to notify');
+      return true;
+    }
+
+    let allSent = true;
+    const message = this.formatMeetingReminder(meeting);
+
+    for (const attendeeWithUser of attendeesWithUsers) {
+      const user = attendeeWithUser.user;
+      
+      if (!user?.whatsappNumber) {
+        console.log(`No WhatsApp number for ${user?.name || 'unknown user'}`);
+        continue;
+      }
+
+      console.log(`Sending meeting reminder to ${user.name} (${user.whatsappNumber})`);
+
+      const sent = await this.sendMessage({
+        to: user.whatsappNumber,
+        body: message
+      });
+
+      if (sent) {
+        console.log(`Meeting reminder sent successfully to ${user.name}`);
+      } else {
+        console.log(`Failed to send meeting reminder to ${user.name}`);
+        allSent = false;
+      }
+    }
+
+    console.log(`Meeting reminders summary: ${allSent ? 'All sent successfully' : 'Some failed'}`);
+    return allSent;
+  }
 }
 
 export const whatsappService = new WhatsAppService()
