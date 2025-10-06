@@ -38,7 +38,11 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       .toArray()
 
     const creator = await db.collection("users")
-      .findOne({ _id: meeting.createdBy }, { projection: { name: 1, email: 1 } })
+      .findOne({ 
+        _id: typeof meeting.createdBy === 'string' 
+          ? new ObjectId(meeting.createdBy) 
+          : meeting.createdBy 
+      }, { projection: { name: 1, email: 1, role: 1 } })
 
     const populatedMeeting = {
       ...meeting,
@@ -75,7 +79,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       return NextResponse.json({ error: "Meeting not found" }, { status: 404 })
     }
 
-    // Only creator or hod can edit meetings
+    // Creator or HOD can edit meetings
     const canEdit = 
       user.role === "hod" ||
       meeting.createdBy.toString() === user._id.toString()
@@ -133,7 +137,7 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
       return NextResponse.json({ error: "Meeting not found" }, { status: 404 })
     }
 
-    // HOD, faculty, or meeting creator can delete meetings
+    // Creator, HOD, or faculty can delete meetings
     const canDelete = 
       user.role === "hod" ||
       user.role === "faculty" ||

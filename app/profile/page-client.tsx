@@ -10,7 +10,7 @@ import { Switch } from "@/components/ui/switch"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
-import { User, Mail, Shield, Building2, Save, Edit, X, Check, Home, Phone, Bell, Clock, Send } from "lucide-react"
+import { User, Mail, Shield, Building2, Save, Edit, X, Check, Home, Phone, Bell, Clock, Send, Circle } from "lucide-react"
 import DashboardLayout from "@/components/dashboard-layout"
 import {
   Breadcrumb,
@@ -22,11 +22,13 @@ import {
 } from "@/components/ui/breadcrumb"
 import { LoadingSpinner } from "@/components/ui/loading-spinner"
 import { useUser } from "@/hooks/use-app-data"
+import { useAutomaticStatus } from "@/hooks/use-automatic-status"
 import { useQueryClient } from "@tanstack/react-query"
 import Link from "next/link"
 
 export default function ProfilePageClient() {
   const { user, isLoading } = useUser()
+  const { automaticStatus, loading: statusLoading, recalculate } = useAutomaticStatus()
   const [isEditing, setIsEditing] = useState(false)
   const [editedName, setEditedName] = useState("")
   
@@ -38,13 +40,21 @@ export default function ProfilePageClient() {
     enabled: false
   })
   
+  // Status state - only allow manual offline, others are automatic
+  const [isEditingStatus, setIsEditingStatus] = useState(false)
+  const [isManualOffline, setIsManualOffline] = useState(false)
+  const [currentStatus, setCurrentStatus] = useState<'online' | 'offline' | 'busy'>('online')
+  
   const [isSaving, setIsSaving] = useState(false)
   const [isSavingNotifications, setIsSavingNotifications] = useState(false)
+  const [isSavingStatus, setIsSavingStatus] = useState(false)
   const [isSendingTest, setIsSendingTest] = useState(false)
   const [error, setError] = useState("")
   const [success, setSuccess] = useState("")
   const [notificationError, setNotificationError] = useState("")
   const [notificationSuccess, setNotificationSuccess] = useState("")
+  const [statusError, setStatusError] = useState("")
+  const [statusSuccess, setStatusSuccess] = useState("")
   const queryClient = useQueryClient()
 
   // Set edited values when user data loads
@@ -58,8 +68,23 @@ export default function ProfilePageClient() {
         notificationTime: user.notificationPreferences?.notificationTime || "",
         enabled: user.notificationPreferences?.enabled !== false // Default to true unless explicitly disabled
       })
+      
+      // Load user status
+      setIsManualOffline(user.status === 'offline')
+      setCurrentStatus(user.status || 'online')
     }
   }, [user, editedName])
+
+  // Update current status based on automatic status and manual offline setting
+  useEffect(() => {
+    if (!statusLoading) {
+      if (isManualOffline) {
+        setCurrentStatus('offline')
+      } else {
+        setCurrentStatus(automaticStatus)
+      }
+    }
+  }, [automaticStatus, isManualOffline, statusLoading])
 
   const handleEdit = () => {
     setIsEditing(true)
@@ -211,6 +236,60 @@ export default function ProfilePageClient() {
     }
   }
 
+  const handleStatusUpdate = async (newStatus: 'offline' | 'auto') => {
+    setIsSavingStatus(true)
+    setStatusError("")
+
+    try {
+      const isGoingOffline = newStatus === 'offline'
+      
+      const response = await fetch('/api/auth/profile', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          name: user?.name,
+          status: isGoingOffline ? 'offline' : automaticStatus,
+          isManualOffline: isGoingOffline,
+        }),
+      })
+
+      const data = await response.json()
+
+      if (response.ok) {
+        setIsManualOffline(isGoingOffline)
+        if (isGoingOffline) {
+          setCurrentStatus('offline')
+        } else {
+          setCurrentStatus(automaticStatus)
+          // Recalculate automatic status
+          recalculate()
+        }
+        
+        setStatusSuccess(
+          isGoingOffline 
+            ? "Status set to offline manually!" 
+            : "Status returned to automatic mode!"
+        )
+        setIsEditingStatus(false)
+        
+        // Invalidate and refetch user data
+        queryClient.invalidateQueries({ queryKey: ['user'] })
+        
+        // Clear success message after 3 seconds
+        setTimeout(() => setStatusSuccess(""), 3000)
+      } else {
+        setStatusError(data.error || "Failed to update status")
+      }
+    } catch (error) {
+      setStatusError("An error occurred while updating status")
+      console.error("Status update error:", error)
+    } finally {
+      setIsSavingStatus(false)
+    }
+  }
+
   // Generate time options for the dropdown
   const generateTimeOptions = () => {
     const times = []
@@ -266,6 +345,35 @@ export default function ProfilePageClient() {
         return <User className="h-4 w-4" />
       default:
         return <User className="h-4 w-4" />
+    }
+  }
+
+  const getStatusInfo = (status: string, isAuto = false) => {
+    switch (status) {
+      case "online":
+        return {
+          color: "bg-green-100 text-green-800 border-green-200",
+          icon: <Circle className="h-3 w-3 fill-green-500 text-green-500" />,
+          label: isAuto ? "Online (Auto)" : "Online"
+        }
+      case "busy":
+        return {
+          color: "bg-yellow-100 text-yellow-800 border-yellow-200",
+          icon: <Circle className="h-3 w-3 fill-yellow-500 text-yellow-500" />,
+          label: isAuto ? "Busy (Auto)" : "Busy"
+        }
+      case "offline":
+        return {
+          color: "bg-gray-100 text-gray-800 border-gray-200",
+          icon: <Circle className="h-3 w-3 fill-gray-500 text-gray-500" />,
+          label: "Offline (Manual)"
+        }
+      default:
+        return {
+          color: "bg-green-100 text-green-800 border-green-200",
+          icon: <Circle className="h-3 w-3 fill-green-500 text-green-500" />,
+          label: "Online"
+        }
     }
   }
 
@@ -390,6 +498,91 @@ export default function ProfilePageClient() {
                         {getRoleIcon(user.role)}
                         <span className="font-medium capitalize">{user.role}</span>
                       </Badge>
+                    </div>
+
+                    {/* Status Field */}
+                    <div className="space-y-2">
+                      <Label className="text-sm font-medium text-gray-700 flex items-center">
+                        <Circle className="h-4 w-4 mr-2 text-gray-500" />
+                        Status
+                      </Label>
+                      <div className="flex items-center space-x-2">
+                        <Badge className={`w-fit ${getStatusInfo(currentStatus, !isManualOffline).color} flex items-center space-x-1`}>
+                          {getStatusInfo(currentStatus, !isManualOffline).icon}
+                          <span className="font-medium">{getStatusInfo(currentStatus, !isManualOffline).label}</span>
+                        </Badge>
+                        {!isEditingStatus && !isEditing && (
+                          <Button
+                            onClick={() => setIsEditingStatus(true)}
+                            variant="ghost"
+                            size="sm"
+                            className="text-xs h-6"
+                          >
+                            {isManualOffline ? 'Go Online' : 'Go Offline'}
+                          </Button>
+                        )}
+                      </div>
+                      
+                      {isEditingStatus && (
+                        <div className="space-y-3 p-3 bg-gray-50 rounded-lg">
+                          <div className="text-sm text-gray-600 mb-2">
+                            Your status is automatically managed based on your schedule. You can manually set yourself as offline when on leave.
+                          </div>
+                          <div className="flex flex-col space-y-2">
+                            {isManualOffline ? (
+                              <Button
+                                onClick={() => handleStatusUpdate('auto')}
+                                disabled={isSavingStatus}
+                                variant="default"
+                                size="sm"
+                                className="justify-start bg-green-600 hover:bg-green-700"
+                              >
+                                <Circle className="h-3 w-3 fill-green-500 text-green-500 mr-2" />
+                                <span>Return to Automatic Status</span>
+                                {isSavingStatus && (
+                                  <LoadingSpinner size="sm" className="ml-2" />
+                                )}
+                              </Button>
+                            ) : (
+                              <Button
+                                onClick={() => handleStatusUpdate('offline')}
+                                disabled={isSavingStatus}
+                                variant="outline"
+                                size="sm"
+                                className="justify-start border-gray-300 hover:bg-gray-50"
+                              >
+                                <Circle className="h-3 w-3 fill-gray-500 text-gray-500 mr-2" />
+                                <span>Set Offline (Manual)</span>
+                                {isSavingStatus && (
+                                  <LoadingSpinner size="sm" className="ml-2" />
+                                )}
+                              </Button>
+                            )}
+                          </div>
+                          <Button
+                            onClick={() => setIsEditingStatus(false)}
+                            variant="ghost"
+                            size="sm"
+                            disabled={isSavingStatus}
+                          >
+                            Cancel
+                          </Button>
+                        </div>
+                      )}
+                      
+                      {statusError && (
+                        <Alert className="border-red-200 bg-red-50">
+                          <X className="h-4 w-4 text-red-600" />
+                          <AlertDescription className="text-red-800">{statusError}</AlertDescription>
+                        </Alert>
+                      )}
+                      
+                      {statusSuccess && (
+                        <Alert className="border-green-200 bg-green-50">
+                          <Check className="h-4 w-4 text-green-600" />
+                          <AlertDescription className="text-green-800">{statusSuccess}</AlertDescription>
+                        </Alert>
+                      )}
                     </div>
 
                     {/* Department Field */}

@@ -11,7 +11,7 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
-    const { name, whatsappNumber, notificationPreferences } = await request.json()
+    const { name, whatsappNumber, notificationPreferences, status, isManualOffline } = await request.json()
 
     if (!name || typeof name !== 'string' || !name.trim()) {
       return NextResponse.json({ error: "Name is required and must be a non-empty string" }, { status: 400 })
@@ -61,6 +61,15 @@ export async function PUT(request: NextRequest) {
       }
     }
 
+    // Handle status updates
+    if (status !== undefined) {
+      updateFields.status = status
+    }
+    
+    if (isManualOffline !== undefined) {
+      updateFields.isManualOffline = isManualOffline
+    }
+
     // Update user in database
     const result = await db.collection("users").updateOne(
       { _id: new ObjectId(user._id) },
@@ -90,6 +99,8 @@ export async function PUT(request: NextRequest) {
       departmentName: updatedUser.departmentName,
       organizationId: updatedUser.organizationId?.toString(),
       whatsappNumber: updatedUser.whatsappNumber || null,
+      status: updatedUser.status || 'online',
+      isManualOffline: updatedUser.isManualOffline || false,
       notificationPreferences: updatedUser.notificationPreferences || {
         whatsappNumber: null,
         notificationTime: '08:00',

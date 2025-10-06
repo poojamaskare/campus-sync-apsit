@@ -7,9 +7,10 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { Home, Users, Calendar, Clock, Plus, Menu, LogOut, X, Building2, BookOpen, FlaskConical, Layers, Bell } from "lucide-react"
+import { Home, Users, Calendar, Clock, Plus, Menu, LogOut, X, Building2, BookOpen, FlaskConical, Layers, Bell, Video, Circle } from "lucide-react"
 import { LoadingSpinner } from "@/components/ui/loading-spinner"
 import { useUser, useLogout, usePrefetchData } from "@/hooks/use-app-data"
+import { useAutomaticStatus } from "@/hooks/use-automatic-status"
 
 export default function Navigation({ children }: { children: React.ReactNode }) {
   const [isOpen, setIsOpen] = useState(false)
@@ -19,6 +20,7 @@ export default function Navigation({ children }: { children: React.ReactNode }) 
   
   // Use our new state management
   const { user, isLoading } = useUser()
+  const { automaticStatus } = useAutomaticStatus()
   const logoutMutation = useLogout()
   
   // Prefetch data for seamless navigation
@@ -36,6 +38,19 @@ export default function Navigation({ children }: { children: React.ReactNode }) 
   const handleNavigation = (href: string) => {
     setIsOpen(false)
     router.push(href)
+  }
+
+  const getStatusIndicator = (status: string) => {
+    switch (status) {
+      case "online":
+        return <Circle className="h-2 w-2 fill-green-500 text-green-500" />
+      case "busy":
+        return <Circle className="h-2 w-2 fill-yellow-500 text-yellow-500" />
+      case "offline":
+        return <Circle className="h-2 w-2 fill-gray-500 text-gray-500" />
+      default:
+        return <Circle className="h-2 w-2 fill-green-500 text-green-500" />
+    }
   }
 
   // Set current path
@@ -61,6 +76,7 @@ export default function Navigation({ children }: { children: React.ReactNode }) 
     const navItems = [
      { href: "/home", title: "Dashboard", icon: Home },
      { href: "/groups", title: "Groups", icon: Users },
+     { href: "/meetings", title: "Meetings", icon: Video },
      { href: "/timetables", title: "Timetables", icon: Clock },
      { href: "/calendars", title: "Calendars", icon: Calendar },
      { href: "/availability/rooms", title: "Free Rooms", icon: Building2 },
@@ -115,14 +131,20 @@ export default function Navigation({ children }: { children: React.ReactNode }) 
 
       <div className="p-4 border-t">
         <div className="flex items-center space-x-3">
-          <Avatar 
-            className="ring-2 ring-transparent hover:ring-blue-200 transition-all duration-300 cursor-pointer hover:scale-110"
-            onClick={() => handleNavigation("/profile")}
-          >
-            <AvatarFallback className="bg-gradient-to-br from-blue-500 to-indigo-600 text-white font-semibold">
-              {(user.name?.charAt(0) || "U").toUpperCase()}
-            </AvatarFallback>
-          </Avatar>
+          <div className="relative">
+            <Avatar 
+              className="ring-2 ring-transparent hover:ring-blue-200 transition-all duration-300 cursor-pointer hover:scale-110"
+              onClick={() => handleNavigation("/profile")}
+            >
+              <AvatarFallback className="bg-gradient-to-br from-blue-500 to-indigo-600 text-white font-semibold">
+                {(user.name?.charAt(0) || "U").toUpperCase()}
+              </AvatarFallback>
+            </Avatar>
+            {/* Status indicator */}
+            <div className="absolute -bottom-0.5 -right-0.5 p-0.5 bg-white rounded-full">
+              {getStatusIndicator(user.status === 'offline' ? 'offline' : automaticStatus)}
+            </div>
+          </div>
           <div className="flex-1 min-w-0">
             <p className="text-sm font-medium text-gray-900 truncate">{user.name || "User"}</p>
             <div className="flex items-center space-x-2">
@@ -184,14 +206,20 @@ export default function Navigation({ children }: { children: React.ReactNode }) 
                 <DropdownMenuLabel className="pb-3">
                   <div className="flex flex-col space-y-2">
                     <div className="flex items-center space-x-3">
-                      <Avatar 
-                        className="h-10 w-10 cursor-pointer hover:scale-110 transition-all duration-300 hover:ring-2 hover:ring-blue-200"
-                        onClick={() => handleNavigation("/profile")}
-                      >
-                        <AvatarFallback className="bg-gradient-to-br from-blue-500 to-indigo-600 text-white font-semibold">
-                          {(user.name?.charAt(0) || "U").toUpperCase()}
-                        </AvatarFallback>
-                      </Avatar>
+                      <div className="relative">
+                        <Avatar 
+                          className="h-10 w-10 cursor-pointer hover:scale-110 transition-all duration-300 hover:ring-2 hover:ring-blue-200"
+                          onClick={() => handleNavigation("/profile")}
+                        >
+                          <AvatarFallback className="bg-gradient-to-br from-blue-500 to-indigo-600 text-white font-semibold">
+                            {(user.name?.charAt(0) || "U").toUpperCase()}
+                          </AvatarFallback>
+                        </Avatar>
+                        {/* Status indicator */}
+                        <div className="absolute -bottom-0.5 -right-0.5 p-0.5 bg-white rounded-full">
+                          {getStatusIndicator(user.status === 'offline' ? 'offline' : automaticStatus)}
+                        </div>
+                      </div>
                       <div>
                         <p className="text-sm font-semibold text-gray-900">{user.name}</p>
                         <p className="text-xs text-gray-500">{user.email}</p>

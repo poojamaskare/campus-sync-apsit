@@ -306,14 +306,14 @@ export default function MeetingEditClient({ meetingId }: MeetingEditClientProps)
     )
   }
 
-  if (!user || !["hod", "faculty"].includes(user.role)) {
+  if (!user) {
     return (
       <DashboardLayout>
         <div className="p-6 lg:p-8">
           <div className="max-w-4xl mx-auto">
             <div className="text-center py-12">
               <h1 className="text-2xl font-bold text-gray-900 mb-4">Access Denied</h1>
-              <p className="text-gray-600">You don't have permission to edit meetings.</p>
+              <p className="text-gray-600">You need to be logged in to edit meetings.</p>
             </div>
           </div>
         </div>
@@ -342,8 +342,8 @@ export default function MeetingEditClient({ meetingId }: MeetingEditClientProps)
     )
   }
 
-  // Check if user can edit this meeting
-  const canEdit = user._id === meeting.creator?._id || user.role === 'hod' || user.role === 'faculty'
+  // Check if user can edit this meeting (creator or HOD)
+  const canEdit = user._id === meeting.creator?._id || user.role === 'hod'
   
   if (!canEdit) {
     return (

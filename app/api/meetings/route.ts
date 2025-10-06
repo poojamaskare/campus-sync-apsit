@@ -12,10 +12,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
-    // Only hod and faculty can view meetings
-    if (!["hod", "faculty"].includes(user.role)) {
-      return NextResponse.json({ error: "Access denied" }, { status: 403 })
-    }
+    // All authenticated users can view meetings
 
     const db = await getDatabase()
     const { searchParams } = new URL(request.url)
@@ -40,8 +37,8 @@ export async function GET(request: NextRequest) {
       query.dateTime = { $lt: now }
     }
 
-    // For faculty, only show meetings they're invited to or created
-    if (user.role === 'faculty') {
+    // For non-HOD users, only show meetings they're invited to or created
+    if (user.role !== 'hod') {
       query.$or = [
         { createdBy: new ObjectId(user._id) },
         { attendees: { $elemMatch: { userId: new ObjectId(user._id) } } }
@@ -64,7 +61,11 @@ export async function GET(request: NextRequest) {
           .toArray()
 
         const creator = await db.collection("users")
-          .findOne({ _id: meeting.createdBy }, { projection: { name: 1, email: 1 } })
+          .findOne({ 
+            _id: typeof meeting.createdBy === 'string' 
+              ? new ObjectId(meeting.createdBy) 
+              : meeting.createdBy 
+          }, { projection: { name: 1, email: 1, role: 1 } })
 
         return {
           ...meeting,
@@ -93,10 +94,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
-    // Only HOD can create meetings
-    if (user.role !== "hod") {
-      return NextResponse.json({ error: "Only HOD can create meeting" }, { status: 403 })
-    }
+    // All authenticated users can create meetings
+    // No role restrictions - any logged in user can create meetings
 
     const { title, description, dateTime, duration, location, attendees, type } = await request.json()
 
@@ -107,11 +106,44 @@ export async function POST(request: NextRequest) {
     const db = await getDatabase()
 
     // Prepare attendees list and automatically include the creator
-    const attendeesList = attendees?.map((attendee: any) => ({
-      userId: new ObjectId(attendee.userId),
-      status: "invited", // invited, accepted, declined
-      responseDate: null
-    })) || []
+    // First, handle temp attendees by looking up their real user IDs
+    const processedAttendees = await Promise.all((attendees || []).map(async (attendee: any) => {
+      if (attendee.userId.toString().startsWith('temp_') && attendee.email) {
+        // Try to find the real user by email
+        const realUser = await db.collection("users").findOne(
+          { 
+            email: attendee.email,
+            organizationId: typeof user.organizationId === 'string' 
+              ? new ObjectId(user.organizationId) 
+              : user.organizationId
+          },
+          { projection: { _id: 1 } }
+        )
+        
+        if (realUser) {
+          return {
+            userId: realUser._id,
+            status: "invited",
+            responseDate: null
+          }
+        } else {
+          // Keep temp ID if user not found (external attendee)
+          return {
+            userId: attendee.userId, // Keep as string for temp IDs
+            status: "invited",
+            responseDate: null
+          }
+        }
+      } else {
+        return {
+          userId: new ObjectId(attendee.userId),
+          status: "invited",
+          responseDate: null
+        }
+      }
+    }))
+
+    const attendeesList = processedAttendees
 
     // Check if creator is already in attendees list
     const creatorId = new ObjectId(user._id)
@@ -164,14 +196,53 @@ export async function POST(request: NextRequest) {
 
       if (attendeesToNotify.length > 0) {
         // Get attendee details with WhatsApp numbers
-        const attendeeIds = attendeesToNotify.map((a: any) => a.userId)
+        // Handle both real user IDs and temporary IDs (for users added by email)
+        const realUserIds = attendeesToNotify
+          .filter((a: any) => !a.userId.toString().startsWith('temp_'))
+          .map((a: any) => new ObjectId(a.userId))
+        
+        const tempAttendees = attendeesToNotify
+          .filter((a: any) => a.userId.toString().startsWith('temp_'))
+        
+        // Get users by ID
         const attendeeUsers = await db.collection("users")
-          .find({ _id: { $in: attendeeIds } })
+          .find({ _id: { $in: realUserIds } })
           .project({ name: 1, email: 1, whatsappNumber: 1, notificationPreferences: 1 })
           .toArray()
+        
+        // For temp attendees, try to find users by email
+        const tempAttendeeEmails = []
+        for (const tempAttendee of tempAttendees) {
+          // Find the original attendee data to get the email
+          const originalAttendee = (attendees || []).find((a: any) => a.userId === tempAttendee.userId.toString())
+          if (originalAttendee?.email) {
+            tempAttendeeEmails.push(originalAttendee.email)
+          }
+        }
+        
+        const tempUsers = tempAttendeeEmails.length > 0 ? await db.collection("users")
+          .find({ 
+            email: { $in: tempAttendeeEmails },
+            organizationId: typeof user.organizationId === 'string' 
+              ? new ObjectId(user.organizationId) 
+              : user.organizationId
+          })
+          .project({ name: 1, email: 1, whatsappNumber: 1, notificationPreferences: 1 })
+          .toArray() : []
 
         const attendeesWithUsers = attendeesToNotify.map((attendee: any) => {
-          const user = attendeeUsers.find((u: any) => u._id.toString() === attendee.userId.toString())
+          let user = null
+          
+          if (attendee.userId.toString().startsWith('temp_')) {
+            // For temp attendees, find user by email from original attendees array
+            const originalAttendee = (attendees || []).find((a: any) => a.userId === attendee.userId.toString())
+            if (originalAttendee?.email) {
+              user = tempUsers.find((u: any) => u.email === originalAttendee.email)
+            }
+          } else {
+            // For real attendees, find user by ID
+            user = attendeeUsers.find((u: any) => u._id.toString() === attendee.userId.toString())
+          }
           
           // Use the same WhatsApp number priority logic as the service
           let whatsappNumber = null
@@ -200,8 +271,7 @@ export async function POST(request: NextRequest) {
         
         const invitationResult = await whatsappService.sendMeetingInvitation(
           meeting, 
-          attendeesWithUsers, 
-          user.name
+          attendeesWithUsers
         )
         
         console.log(`WhatsApp invitation result:`, invitationResult)

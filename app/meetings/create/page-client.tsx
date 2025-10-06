@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useState } from "react"
+import React, { useState, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -111,26 +111,52 @@ export default function CreateMeetingPageClient() {
     return Object.keys(newErrors).length === 0
   }
 
-  const addAttendee = async () => {
+  const addAttendeeByEmail = async () => {
     if (!newAttendeeEmail.trim()) return
     
     try {
-      // Here you would typically search for the user by email
-      // For now, we'll create a placeholder attendee
+      // First, try to find the user in the database
+      const searchResponse = await fetch(`/api/users/search?email=${encodeURIComponent(newAttendeeEmail)}`)
+      if (searchResponse.ok) {
+        const searchData = await searchResponse.json()
+        
+        if (searchData.user) {
+          // User found in database - use their actual information
+          const foundUser: Attendee = {
+            userId: searchData.user.userId,
+            name: searchData.user.name,
+            email: searchData.user.email,
+            role: searchData.user.role
+          }
+          
+          if (!attendees.find(a => a.email === newAttendeeEmail)) {
+            setAttendees(prev => [...prev, foundUser])
+            setNewAttendeeEmail('')
+            toast.success(`Added ${foundUser.name} (${foundUser.role})`)
+          } else {
+            toast.error('This user is already invited')
+          }
+          return
+        }
+      }
+
+      // User not found in database - create guest attendee
       const newAttendee: Attendee = {
-        userId: `temp_${Date.now()}`, // This would be the actual user ID from search
-        name: newAttendeeEmail.split('@')[0], // Placeholder name
+        userId: `temp_${Date.now()}`,
+        name: newAttendeeEmail.split('@')[0],
         email: newAttendeeEmail,
-        role: 'faculty' // This would come from the user search
+        role: 'guest' // Mark as guest since not in our system
       }
       
       if (!attendees.find(a => a.email === newAttendeeEmail)) {
         setAttendees(prev => [...prev, newAttendee])
         setNewAttendeeEmail('')
+        toast.success(`Added external attendee: ${newAttendee.name}`)
       } else {
         toast.error('This attendee is already added')
       }
     } catch (error) {
+      console.error('Error adding attendee:', error)
       toast.error('Failed to add attendee')
     }
   }
@@ -233,14 +259,14 @@ export default function CreateMeetingPageClient() {
     )
   }
 
-  if (!user || user.role !== "hod") {
+  if (!user) {
     return (
       <DashboardLayout>
         <div className="p-6 lg:p-8">
           <div className="max-w-4xl mx-auto">
             <div className="text-center py-12">
               <h1 className="text-2xl font-bold text-gray-900 mb-4">Access Denied</h1>
-              <p className="text-gray-600">Only HOD can create meeting.</p>
+              <p className="text-gray-600">You need to be logged in to create a meeting.</p>
             </div>
           </div>
         </div>
@@ -406,9 +432,9 @@ export default function CreateMeetingPageClient() {
                       value={newAttendeeEmail}
                       onChange={(e) => setNewAttendeeEmail(e.target.value)}
                       placeholder="Enter email address"
-                      onKeyPress={(e) => e.key === 'Enter' && (e.preventDefault(), addAttendee())}
+                      onKeyPress={(e) => e.key === 'Enter' && (e.preventDefault(), addAttendeeByEmail())}
                     />
-                    <Button type="button" onClick={addAttendee} variant="outline">
+                    <Button type="button" onClick={addAttendeeByEmail} variant="outline">
                       <Plus className="h-4 w-4" />
                     </Button>
                   </div>

@@ -55,14 +55,25 @@ export default function MeetingsPageClient() {
 
   // Separate meetings into invitations (where user is attendee) and created meetings
   const myInvitations = filteredMeetings.filter(meeting => 
-    meeting.attendees.some(attendee => attendee.userId === user?._id)
+    meeting.attendees.some(attendee => 
+      attendee.userId === user?._id || attendee.userId.toString() === user?._id?.toString()
+    )
   )
   
   const allMeetings = filteredMeetings
 
   // Group meetings by status
-  const upcomingMeetings = filteredMeetings.filter(meeting => new Date(meeting.dateTime) >= new Date())
-  const completedMeetings = filteredMeetings.filter(meeting => new Date(meeting.dateTime) < new Date())
+  const now = new Date()
+  const upcomingMeetings = filteredMeetings.filter(meeting => {
+    const startTime = new Date(meeting.dateTime)
+    return startTime > now
+  })
+  
+  const completedMeetings = filteredMeetings.filter(meeting => {
+    const startTime = new Date(meeting.dateTime)
+    const endTime = new Date(startTime.getTime() + (meeting.duration * 60 * 1000))
+    return endTime <= now
+  })
 
   const formatDateTime = (dateTime: string) => {
     const date = new Date(dateTime)
@@ -82,14 +93,20 @@ export default function MeetingsPageClient() {
   }
 
   const getStatusBadge = (meeting: any) => {
-    const isUpcoming = new Date(meeting.dateTime) >= new Date()
+    const now = new Date()
+    const startTime = new Date(meeting.dateTime)
+    const endTime = new Date(startTime.getTime() + (meeting.duration * 60 * 1000))
     
     if (meeting.status === 'cancelled') {
       return <Badge variant="destructive" className="text-xs">Cancelled</Badge>
     }
     
-    if (isUpcoming) {
+    if (now < startTime) {
       return <Badge className="text-xs bg-blue-100 text-blue-800 border-blue-200">Upcoming</Badge>
+    }
+    
+    if (now >= startTime && now <= endTime) {
+      return <Badge className="text-xs bg-green-100 text-green-800 border-green-200">Ongoing</Badge>
     }
     
     return <Badge variant="outline" className="text-xs bg-gray-100 text-gray-600">Completed</Badge>
@@ -156,7 +173,7 @@ export default function MeetingsPageClient() {
                   <p className="text-gray-600 mt-1">Manage your scheduled meetings and view meeting history</p>
                 </div>
               </div>
-              {user?.role === "hod" && (
+              {user && (
                 <Link href="/meetings/create">
                   <Button className="flex items-center gap-2">
                     <Plus className="h-4 w-4" />
@@ -396,7 +413,7 @@ export default function MeetingsPageClient() {
                                     View
                                   </Button>
                                 </Link>
-                                {(user && (user._id === meeting.creator?._id || user?.role === 'hod' || user?.role === 'faculty')) && (
+                                {(user && (user._id === meeting.creator?._id || user?.role === 'hod')) && (
                                   <Link href={`/meetings/${meeting._id}/edit`}>
                                     <Button size="sm" variant="outline">
                                       <Edit className="h-4 w-4 mr-1" />
@@ -505,7 +522,7 @@ export default function MeetingsPageClient() {
                                             View
                                           </Button>
                                         </Link>
-                                        {(user && (user._id === meeting.creator?._id || user?.role === 'hod' || user?.role === 'faculty')) && (
+                                        {(user && (user._id === meeting.creator?._id || user?.role === 'hod')) && (
                                           <>
                                             <Link href={`/meetings/${meeting._id}/edit`}>
                                               <Button size="sm" variant="outline">
