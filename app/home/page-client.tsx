@@ -29,6 +29,7 @@ import {
 } from "@/components/ui/breadcrumb"
 import { CardSkeleton } from "@/components/ui/skeleton"
 import { useUser, useGroups, useCalendars, useTimetables, useRooms } from "@/hooks/use-app-data"
+import { useOngoingMeetings } from "@/hooks/use-ongoing-meetings"
 
 // Helper functions
 const getDayName = (date: Date) => {
@@ -74,6 +75,7 @@ export default function HomePageClient() {
   const { calendars, isLoading: calendarsLoading } = useCalendars()
   const { timetables, isLoading: timetablesLoading } = useTimetables()
   const { rooms } = useRooms()
+  const { ongoingMeetings, loading: meetingsLoading } = useOngoingMeetings()
 
   // Get current date info
   const today = new Date()
@@ -274,6 +276,152 @@ export default function HomePageClient() {
             </CardContent>
           </Card>
         </div>
+
+        {/* Ongoing Meetings */}
+        {user.role !== "guest" && (
+          <Card className="bg-gradient-to-br from-green-50 to-emerald-50 border-green-200 animate-in fade-in-0 duration-500" style={{animationDelay: '350ms'}}>
+            <CardHeader>
+              <CardTitle className="text-lg flex items-center text-green-900">
+                <Zap className="h-5 w-5 mr-2" />
+                Ongoing Meetings
+                {ongoingMeetings.length > 0 && (
+                  <Badge variant="secondary" className="ml-2 bg-green-100 text-green-800">
+                    {ongoingMeetings.length} active
+                  </Badge>
+                )}
+              </CardTitle>
+              <CardDescription className="text-green-700">
+                Live meetings happening right now
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {meetingsLoading ? (
+                <div className="space-y-3">
+                  {Array.from({ length: 2 }).map((_, i) => (
+                    <div key={i} className="animate-pulse">
+                      <div className="h-4 bg-green-200 rounded w-3/4 mb-2"></div>
+                      <div className="h-3 bg-green-100 rounded w-1/2"></div>
+                    </div>
+                  ))}
+                </div>
+              ) : ongoingMeetings.length === 0 ? (
+                <div className="text-center py-6">
+                  <Clock className="h-12 w-12 text-green-300 mx-auto mb-3" />
+                  <p className="text-green-700 font-medium">No ongoing meetings</p>
+                  <p className="text-green-600 text-sm">All clear for now!</p>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {ongoingMeetings.map((meeting) => (
+                    <div key={meeting._id} className="bg-white rounded-lg border border-green-200 p-4 hover:shadow-md transition-all duration-200">
+                      <div className="flex items-start justify-between mb-3">
+                        <div className="flex-1">
+                          <h4 className="font-semibold text-gray-900 text-sm">{meeting.title}</h4>
+                          {meeting.description && (
+                            <p className="text-xs text-gray-600 mt-1 line-clamp-2">{meeting.description}</p>
+                          )}
+                        </div>
+                        <Badge variant="outline" className="ml-2 text-xs bg-green-50 text-green-700 border-green-300">
+                          {meeting.type}
+                        </Badge>
+                      </div>
+                      
+                      <div className="space-y-2">
+                        {/* Meeting Info */}
+                        <div className="flex items-center text-xs text-gray-600">
+                          <Clock className="h-3 w-3 mr-1" />
+                          <span>{new Date(meeting.startTime).toLocaleTimeString('en-US', { 
+                            hour: 'numeric', 
+                            minute: '2-digit', 
+                            hour12: true 
+                          })} - {new Date(meeting.endTime).toLocaleTimeString('en-US', { 
+                            hour: 'numeric', 
+                            minute: '2-digit', 
+                            hour12: true 
+                          })}</span>
+                          {meeting.location && (
+                            <>
+                              <MapPin className="h-3 w-3 ml-3 mr-1" />
+                              <span>{meeting.location}</span>
+                            </>
+                          )}
+                        </div>
+
+                        {/* Progress Bar */}
+                        <div className="space-y-1">
+                          <div className="flex justify-between text-xs text-gray-600">
+                            <span>Progress</span>
+                            <span>{meeting.progress.percentage}% complete</span>
+                          </div>
+                          <div className="w-full bg-gray-200 rounded-full h-2">
+                            <div 
+                              className="bg-green-500 h-2 rounded-full transition-all duration-300" 
+                              style={{ width: `${meeting.progress.percentage}%` }}
+                            ></div>
+                          </div>
+                          <div className="text-xs text-gray-500">
+                            {meeting.progress.elapsed} of {meeting.progress.total} minutes elapsed
+                          </div>
+                        </div>
+
+                        {/* Attendees */}
+                        {meeting.attendees && meeting.attendees.length > 0 && (
+                          <div className="pt-2 border-t border-green-100">
+                            <div className="flex items-center justify-between">
+                              <span className="text-xs font-medium text-gray-700">Attendees</span>
+                              <Badge variant="secondary" className="text-xs">
+                                {meeting.attendees.length} total
+                              </Badge>
+                            </div>
+                            <div className="mt-1 flex flex-wrap gap-1">
+                              {meeting.attendees.slice(0, 4).map((attendee) => (
+                                <div key={attendee._id} className="flex items-center">
+                                  <Badge 
+                                    variant={attendee.status === 'accepted' || attendee.status === 'away' ? 'default' : 'secondary'} 
+                                    className="text-xs px-2 py-0"
+                                  >
+                                    {attendee.name}
+                                    {attendee.status === 'away' && ' (Away)'}
+                                  </Badge>
+                                </div>
+                              ))}
+                              {meeting.attendees.length > 4 && (
+                                <Badge variant="outline" className="text-xs">
+                                  +{meeting.attendees.length - 4} more
+                                </Badge>
+                              )}
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Creator Info */}
+                        {meeting.creator ? (
+                          <div className="text-xs text-gray-500 pt-1">
+                            Organized by {meeting.creator.name} ({meeting.creator.role})
+                          </div>
+                        ) : (
+                          <div className="text-xs text-gray-500 pt-1">
+                            Organized by Faculty
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                  
+                  {/* View All Meetings Link */}
+                  <div className="pt-2 border-t border-green-200">
+                    <Button asChild variant="ghost" size="sm" className="w-full text-green-700 hover:bg-green-100">
+                      <Link href="/meetings" className="flex items-center justify-center">
+                        View All Meetings
+                        <ChevronRight className="h-4 w-4 ml-1" />
+                      </Link>
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        )}
 
         {/* Today's and Tomorrow's Schedule */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">

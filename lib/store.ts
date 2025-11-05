@@ -8,6 +8,12 @@ interface User {
   role: "hod" | "faculty" | "student"
   departmentName: string
   organizationId?: string
+  whatsappNumber?: string
+  notificationPreferences?: {
+    whatsappNumber?: string
+    notificationTime?: string // Format: "HH:mm"
+    enabled?: boolean
+  }
 }
 
 interface Group {
