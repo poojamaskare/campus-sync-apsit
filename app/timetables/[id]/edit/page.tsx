@@ -27,6 +27,7 @@ import { useBatches } from "@/hooks/use-app-data"
 import { useLabs } from "@/hooks/use-app-data"
 
 interface TimetableSlot {
+  id?: string // Add optional ID for tracking
   dayOfWeek: string
   startTime: string
   endTime: string
@@ -95,7 +96,8 @@ export default function EditTimetablePage() {
         }
 
         // Set initial slots
-        setSlots((data.timetable.slots || []).map((s: any) => ({
+        setSlots((data.timetable.slots || []).map((s: any, index: number) => ({
+          id: `slot-${index}-${Date.now()}`, // Add unique ID for reliable tracking
           dayOfWeek: s.dayOfWeek,
           startTime: s.startTime,
           endTime: s.endTime,
@@ -157,6 +159,7 @@ export default function EditTimetablePage() {
         return [
           ...prev,
           {
+            id: `slot-new-${Date.now()}`, // Add unique ID
             dayOfWeek: day,
             startTime: "09:00",
             endTime: "10:00",
@@ -174,7 +177,7 @@ export default function EditTimetablePage() {
         ]
       }
       const lastOfDay = daySlots[daySlots.length - 1]
-      const duplicated = { ...lastOfDay }
+      const duplicated = { ...lastOfDay, id: `slot-dup-${Date.now()}` } // Add unique ID
       return [...prev, duplicated]
     })
   }
@@ -220,11 +223,14 @@ export default function EditTimetablePage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ 
           ...formData, 
-          slots: slots.map(slot => ({
-            ...slot,
-            room: slot.room === "none" ? "" : slot.room,
-            batchName: slot.batchName === "none" ? "" : slot.batchName
-          }))
+          slots: slots.map(slot => {
+            const { id, ...slotWithoutId } = slot // Remove id field for API
+            return {
+              ...slotWithoutId,
+              room: slotWithoutId.room === "none" ? "" : slotWithoutId.room,
+              batchName: slotWithoutId.batchName === "none" ? "" : slotWithoutId.batchName
+            }
+          })
         }),
       })
 
@@ -384,7 +390,7 @@ export default function EditTimetablePage() {
                 ) : (
                   <div className="space-y-4">
                     {slots.filter((s) => s.dayOfWeek === ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"][currentDayIndex]).map((slot, index) => {
-                      const realIndex = slots.findIndex((s) => s === slot)
+                      const realIndex = slots.findIndex((s) => s.id === slot.id)
                       return (
                       <Card key={realIndex} className="p-4 border-l-4 border-l-blue-500">
                         <div className="flex items-center justify-between mb-4">
@@ -620,20 +626,21 @@ export default function EditTimetablePage() {
                                         )}
                                         {(groupIdToMembers[slot.groupId] as any[])
                                           .filter((m) => m.role === "faculty")
+                                          .filter((m, index, array) => array.findIndex(item => item._id === m._id) === index) // Remove duplicates
                                           .map((m) => (
                                             <SelectItem key={m._id} value={m._id}>
                                               {m.name}
                                             </SelectItem>
                                           ))}
-                                        {user && user.role === 'hod' && (
-                                          <SelectItem value={user._id}>
+                                        {user && user.role === 'hod' && !(groupIdToMembers[slot.groupId] as any[]).some((m: any) => m._id === user._id) && (
+                                          <SelectItem key={`hod-${user._id}`} value={user._id}>
                                             Assign myself (HOD)
                                           </SelectItem>
                                         )}
                                       </>
                                     ) : user && user.role === 'hod' ? (
                                       // HOD can assign themselves even without selecting a group
-                                      <SelectItem value={user._id}>
+                                      <SelectItem key={`hod-only-${user._id}`} value={user._id}>
                                         Assign myself (HOD)
                                       </SelectItem>
                                     ) : (

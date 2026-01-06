@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { useRouter } from "next/navigation"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -18,6 +18,7 @@ import {
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb"
 import { LoadingPage } from "@/components/ui/loading-spinner"
+import { toast } from "sonner"
 
 interface CalendarEvent {
   date: string
@@ -163,6 +164,7 @@ export default function CalendarViewPage({ params }: { params: Promise<{ id: str
   const [loading, setLoading] = useState(true)
   const [selectedDate, setSelectedDate] = useState<Date | null>(null)
   const [showDateModal, setShowDateModal] = useState(false)
+  const calendarRef = useRef<HTMLDivElement>(null)
   const router = useRouter()
 
   useEffect(() => {
@@ -308,12 +310,16 @@ export default function CalendarViewPage({ params }: { params: Promise<{ id: str
           </Breadcrumb>
 
           <div className="mb-8">
-            <div className="flex items-center space-x-3 mb-2">
-              <Calendar className="h-8 w-8 text-blue-600" />
-              <div>
-                <h1 className="text-3xl font-bold text-gray-900">{calendar.name}</h1>
-                {calendar.description && <p className="text-gray-600 mt-1">{calendar.description}</p>}
+            <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center space-x-3">
+                <Calendar className="h-8 w-8 text-blue-600" />
+                <div>
+                  <h1 className="text-3xl font-bold text-gray-900">{calendar.name}</h1>
+                  {calendar.description && <p className="text-gray-600 mt-1">{calendar.description}</p>}
+                </div>
               </div>
+              
+              {/* Export Button */}
             </div>
             <div className="flex items-center space-x-4 text-sm text-gray-600">
               <span>{calendar.events?.length || 0} events</span>
@@ -322,7 +328,7 @@ export default function CalendarViewPage({ params }: { params: Promise<{ id: str
             </div>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8" ref={calendarRef}>
             {/* Calendar Grid */}
             <div className="lg:col-span-2">
               <Card>

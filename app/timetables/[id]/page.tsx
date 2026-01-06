@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { useRouter } from "next/navigation"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/breadcrumb"
 import { toast } from "sonner"
 import { LoadingPage } from "@/components/ui/loading-spinner"
+import { useRooms, useSubjects, useLabs, useBatches } from "@/hooks/use-app-data"
 
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 
@@ -59,7 +60,15 @@ export default function TimetableViewPage({ params }: { params: Promise<{ id: st
   const [user, setUser] = useState<User | null>(null)
   const [loading, setLoading] = useState(true)
   const [currentDayIndex, setCurrentDayIndex] = useState(0) // For mobile navigation
+  const [faculty, setFaculty] = useState<any[]>([])
+  const timetableRef = useRef<HTMLDivElement>(null)
   const router = useRouter()
+
+  // Use data hooks
+  const { rooms } = useRooms()
+  const { subjects } = useSubjects()
+  const { labs } = useLabs()
+  const { batches } = useBatches()
 
   useEffect(() => {
     const loadData = async () => {
@@ -73,6 +82,24 @@ export default function TimetableViewPage({ params }: { params: Promise<{ id: st
         const userData = await userResponse.json()
         setUser(userData.user)
 
+        // Get faculty data (try to get from groups)
+        try {
+          const facultyResponse = await fetch('/api/groups')
+          if (facultyResponse.ok) {
+            const facultyData = await facultyResponse.json()
+            // Extract faculty members from groups
+            const allMembers: any[] = []
+            facultyData.groups?.forEach((group: any) => {
+              if (group.members) {
+                allMembers.push(...group.members.filter((member: any) => member.role === 'faculty'))
+              }
+            })
+            setFaculty(allMembers)
+          }
+        } catch (err) {
+          console.log('Could not load faculty data:', err)
+        }
+
         // Get timetable data
         const { id } = await params
         const timetableResponse = await fetch(`/api/timetables/${id}`)
@@ -82,6 +109,7 @@ export default function TimetableViewPage({ params }: { params: Promise<{ id: st
         }
         const timetableData = await timetableResponse.json()
         setTimetable(timetableData.timetable)
+        
       } catch (error) {
         console.error('Error loading data:', error)
         router.push('/timetables')
@@ -92,6 +120,18 @@ export default function TimetableViewPage({ params }: { params: Promise<{ id: st
 
     loadData()
   }, [params, router])
+
+  const handleLoadSampleData = async () => {
+    if (!timetable) return
+    
+    try {
+      // Sample data functionality temporarily disabled
+      toast.info('Sample data feature is being updated')
+    } catch (error) {
+      toast.error('Failed to load sample data');
+      console.error('Load sample data error:', error);
+    }
+  }
 
   // Mobile day navigation functions
   const goToPreviousDay = () => {
@@ -185,6 +225,7 @@ export default function TimetableViewPage({ params }: { params: Promise<{ id: st
       return slot.dayOfWeek === day && slot.startTime === time
     }) || []
     
+    // Don't sort here - use the order from the database as stored
     return slotsForDayAndTime[rowIndex] || null
   }
 
@@ -238,11 +279,26 @@ export default function TimetableViewPage({ params }: { params: Promise<{ id: st
           </Breadcrumb>
 
           <div className="mb-8">
-            <div className="flex items-center space-x-3 mb-2">
-              <Clock className="h-8 w-8 text-blue-600" />
-              <div>
-                <h1 className="text-3xl font-bold text-gray-900">{timetable.name}</h1>
-                {timetable.description && <p className="text-gray-600 mt-1">{timetable.description}</p>}
+            <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center space-x-3">
+                <Clock className="h-8 w-8 text-blue-600" />
+                <div>
+                  <h1 className="text-3xl font-bold text-gray-900">{timetable.name}</h1>
+                  {timetable.description && <p className="text-gray-600 mt-1">{timetable.description}</p>}
+                </div>
+              </div>
+              
+              <div className="flex items-center gap-2">
+                {/* Load Sample Data Button */}
+                {(!timetable.slots || timetable.slots.length === 0) && (
+                  <Button 
+                    onClick={handleLoadSampleData}
+                    variant="outline"
+                    className="flex items-center gap-2"
+                  >
+                    📚 Load Sample Data
+                  </Button>
+                )}
               </div>
             </div>
             <div className="flex items-center space-x-4 text-sm text-gray-600">
@@ -253,7 +309,7 @@ export default function TimetableViewPage({ params }: { params: Promise<{ id: st
           </div>
 
           {/* Weekly Grid */}
-          <Card>
+          <Card ref={timetableRef}>
             <CardHeader>
               <CardTitle>Weekly Schedule</CardTitle>
               <CardDescription>View the complete weekly timetable grid</CardDescription>
